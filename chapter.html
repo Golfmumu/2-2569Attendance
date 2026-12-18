@@ -122,7 +122,7 @@
 <script type="module">
 import { auth, db, $, esc, toast, thError, thDate, isTeacherEmail,
   onAuthStateChanged, doc, getDoc, setDoc, updateDoc, serverTimestamp, arrayUnion } from "./js/common.js?v=5";
-import { CHAPTERS, CH_SALT } from "./js/chapters.js?v=7";
+import { CHAPTERS, CH_SALT } from "./js/chapters.js?v=8";
 
 const app = $("#app");
 const chId = new URLSearchParams(location.search).get("ch");
@@ -364,7 +364,7 @@ function renderQ() {
       </div>`).join("")}</div>
       <p style="margin:16px 0 0"><button class="gbtn" id="send" disabled>ส่งคำตอบ</button></p>`;
   } else if (it.type === "order") {
-    body = `<div class="part">ลากการ์ดด้านล่างไปวางในช่อง 1 → ${it.cards.length} ตามลำดับที่เกิดขึ้น (แตะการ์ดเพื่อวางช่องถัดไป แตะซ้ำเพื่อเอาออก)</div>
+    body = `<div class="part">ลากการ์ดด้านล่างไปวางในช่อง 1 → ${it.cards.length} ตามลำดับ (แตะการ์ดเพื่อวางช่องถัดไป แตะซ้ำเพื่อเอาออก)</div>
       <div class="slots">${it.cards.map((_, i) => `<div class="slot" data-s="${i}"><span class="hint">วางการ์ดที่นี่</span></div>`).join("")}</div>
       <div class="part">การ์ด</div>
       <div class="pool" id="pool">${it.cards.map((c, i) => `<div class="card2" data-k="${i}">${esc(c)}</div>`).join("")}</div>
@@ -547,7 +547,7 @@ function initOrder(it, s) {
     app.querySelectorAll(".card2").forEach(c => c.classList.add("fixed"));
     const ok = (await hk(it.id, placed.join(","))) === it.key;
     app.querySelectorAll(".slot .card2").forEach(c => c.classList.add(ok ? "ok" : "bad"));
-    answered(it, s, ok ? 1 : 0, placed.map(k => it.cards[k]).join(" → "), ok ? "" : "ลำดับยังไม่ถูก ลองนึกว่าวัตถุอยู่สูงที่สุดหรือเร็วที่สุดตอนไหน");
+    answered(it, s, ok ? 1 : 0, placed.map(k => it.cards[k]).join(" → "), ok ? "" : "ลำดับยังไม่ถูก " + (it.hint || "ลองนึกว่าวัตถุอยู่สูงที่สุดหรือเร็วที่สุดตอนไหน"));
   };
   draw();
 }
