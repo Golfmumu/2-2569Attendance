@@ -54,6 +54,7 @@ import { auth, db, $, $$, toast, esc, toEmail, isTeacherEmail, thError, SECTIONS
 function nextUrl() {
   const n = new URLSearchParams(location.search).get("next");
   if (n && /^checkin\.html\?[A-Za-z0-9=&_\-]+$/.test(n)) return n;
+  if (n && /^chapter\.html\?ch=[A-Za-z0-9_\-]+(&again=1)?$/.test(n)) return n;
   return null;
 }
 function goHome(user) {
@@ -73,7 +74,7 @@ $$(".tabs button").forEach(b => b.onclick = () => {
   $("#loginForm").classList.toggle("hidden", b.dataset.tab !== "login");
   $("#regForm").classList.toggle("hidden", b.dataset.tab !== "register");
 });
-if (nextUrl()) toast("เข้าสู่ระบบก่อน แล้วระบบจะพาไปเช็คชื่อ", "warn");
+if (nextUrl()) toast(nextUrl().startsWith("chapter.html") ? "เข้าสู่ระบบก่อน แล้วระบบจะพาไปทำคำถามท้ายบท" : "เข้าสู่ระบบก่อน แล้วระบบจะพาไปเช็คชื่อ", "warn");
 
 $("#loginForm").onsubmit = async e => {
   e.preventDefault();

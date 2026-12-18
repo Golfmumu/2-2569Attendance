@@ -62,7 +62,7 @@ import { auth, db, $, $$, esc, toast, thDate, thError, fullName, sectionLabel, S
   DEFAULT_MIDTERM_MAX, STUDENT_EMAIL_DOMAIN, isTeacherEmail, randomToken, LINE_BOT_ID,
   onAuthStateChanged, signOut, doc, getDoc, getDocs, setDoc, collection, query, where, serverTimestamp, Timestamp,
   runTransaction, deleteField, updateDoc, updatePassword } from "./js/common.js?v=5";
-import { CHAPTERS } from "./js/chapters.js?v=4";
+import { CHAPTERS } from "./js/chapters.js?v=5";
 import { GAMES } from "./js/games.js?v=3";
 
 $("#logout").onclick = () => signOut(auth).then(() => location.replace("index.html"));
@@ -211,7 +211,7 @@ async function loadChapters() {
     const r = roundInfo(a);
     const bestTxt = r.rounds ? ` · คะแนนดีที่สุด ${r.best}/${a.max ?? n} · เล่นแล้ว ${r.rounds} รอบ` : "";
     if (!a) { state = `<span class="pill leave">ยังไม่ได้ทำ</span>`; btn = "เริ่มทำ"; }
-    else if (a.status === "doing") { state = `<span class="pill late">ทำค้างไว้ · ออกจากหน้าแล้ว ${a.violations || 0}/${c.maxLeaves} ครั้ง${bestTxt}</span>`; btn = "ทำต่อ"; }
+    else if (a.status === "doing") { state = `<span class="pill late">ทำค้างไว้ · ออกจากหน้าแล้ว ${a.violations || 0}${c.maxLeaves ? `/${c.maxLeaves}` : ""} ครั้ง${bestTxt}</span>`; btn = "ทำต่อ"; }
     else {
       state = `<span class="pill ${a.status === "locked" ? "absent" : "present"}">${a.status === "locked" ? "ส่งอัตโนมัติ" : "ส่งแล้ว"}${c.replay ? bestTxt : ` · ${a.score ?? 0}/${a.max ?? n} คะแนน · ${a.xp || 0} XP`}</span>`;
       btn = c.replay ? "ดูผลรอบล่าสุด" : "ดูผล";
