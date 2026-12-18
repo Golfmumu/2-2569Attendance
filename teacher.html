@@ -188,6 +188,7 @@
       <div class="row" style="align-items:end">
         <div><label>ชุดคำถาม</label><select id="chqSel"></select></div>
         <a class="btn ghost" id="chqPreview" target="_blank" rel="noopener">▶️ ลองทำ (โหมดครู ไม่บันทึก)</a>
+        <button class="ghost" id="chqLink" type="button">🔗 คัดลอกลิงก์ให้นักเรียน</button>
         <button class="ghost" id="chqReload" type="button">🔄 โหลดใหม่</button>
         <button class="ghost" id="chqExport" type="button">ดาวน์โหลด CSV</button>
       </div>
@@ -284,7 +285,7 @@ import { auth, db, $, $$, esc, toast, thDate, thError, fullName, sectionLabel, s
   isTeacherEmail, SECTIONS, SLOT_COUNT, SLOT_MAX, DEFAULT_MIDTERM_MAX, QR_ROTATE_SECONDS,
   onAuthStateChanged, signOut, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, collection, query, where,
   onSnapshot, writeBatch, serverTimestamp, Timestamp, arrayRemove, LINE_API_URL, lineApi, ATT_NOTIFY_MIN, deleteField } from "./js/common.js?v=5";
-import { CHAPTERS } from "./js/chapters.js?v=5";
+import { CHAPTERS } from "./js/chapters.js?v=6";
 import { GAMES } from "./js/games.js?v=3";
 
 const STATUS = { present: "มา", late: "สาย", leave: "ลา", absent: "ขาด" };
@@ -1373,6 +1374,15 @@ function renderStudents() {
 $("#chqSel").innerHTML = CHAPTERS.map(c => `<option value="${esc(c.id)}">${esc(c.title)}</option>`).join("");
 $("#chqSel").onchange = loadChq;
 $("#chqReload").onclick = loadChq;
+// ลิงก์ให้นักเรียน: กดแล้วเข้าสู่ระบบด้วยบัญชีนักเรียน จากนั้นระบบพาไปทำชุดนี้ทันที
+$("#chqLink").onclick = async () => {
+  const c = CHAPTERS.find(x => x.id === $("#chqSel").value);
+  if (!c) return;
+  const url = new URL(`chapter.html?ch=${encodeURIComponent(c.id)}`, location.href).href;
+  const text = `📘 คำถามท้ายบท: ${c.title}\nกดลิงก์แล้วเข้าสู่ระบบด้วยรหัสนักเรียน ระบบจะพาไปทำทันที\n${url}`;
+  try { await navigator.clipboard.writeText(text); toast("คัดลอกลิงก์แล้ว วางใน LINE กลุ่มได้เลย"); }
+  catch (e) { prompt("คัดลอกลิงก์นี้", url); }
+};
 let chqRows = [];
 /* ---------- เกม (ครูลองเล่น) ---------- */
 function loadGamesT() {

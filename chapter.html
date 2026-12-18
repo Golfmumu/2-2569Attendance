@@ -79,6 +79,31 @@
   .stat2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 16px 0; }
   .stat2 > div { background: var(--g-bg); border-radius: 14px; padding: 14px; text-align: center; }
   .stat2 b { display: block; font-family: "Kanit", sans-serif; font-size: 1.8rem; color: var(--g-yellow); }
+  /* รูปประกอบ */
+  .pic { margin: 0 0 14px; text-align: center; }
+  .pic img { width: 100%; max-width: 560px; border-radius: 16px; display: inline-block; pointer-events: none; }
+  /* ตอบ + เหตุผล / เลือกสูตร */
+  .part { color: var(--g-yellow); font-family: "Kanit", sans-serif; margin: 16px 0 8px; }
+  .choices.row { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+  .choices.row .choice { text-align: center; font-family: "Kanit", sans-serif; font-size: 1.25rem; }
+  .choices.fx { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .choices.fx .choice { text-align: center; font-family: "Kanit", sans-serif; font-size: 1.2rem; }
+  .numrow .unitlbl { font: 500 1.4rem "Kanit", sans-serif; color: var(--g-muted); }
+  /* ลากเรียงลำดับ */
+  .slots { display: grid; gap: 8px; counter-reset: sl; }
+  .slot { display: flex; align-items: center; gap: 10px; min-height: 58px; border: 2px dashed var(--g-line); border-radius: 14px; padding: 6px 8px; }
+  .slot::before { counter-increment: sl; content: counter(sl); flex: 0 0 34px; height: 34px; border-radius: 50%; background: var(--g-deep);
+                  display: flex; align-items: center; justify-content: center; font-family: "Kanit", sans-serif; color: var(--g-yellow); }
+  .slot.over { border-color: var(--g-yellow); background: #2a2a1e; }
+  .slot .hint { color: var(--g-dim); font-size: .95rem; }
+  .pool { display: grid; gap: 8px; margin-top: 8px; min-height: 58px; border-radius: 14px; padding: 6px; background: var(--g-deep); }
+  .pool.over { outline: 2px solid var(--g-yellow); }
+  .card2 { flex: 1; background: #24406A; border: 2px solid #3F6496; border-radius: 12px; padding: 10px 14px; font: 500 1.05rem/1.45 "Sarabun", sans-serif;
+           cursor: grab; touch-action: none; color: var(--g-text); }
+  .card2.ghost { position: fixed; z-index: 30; pointer-events: none; opacity: .92; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .card2.lift { opacity: .3; }
+  .card2.ok { border-color: var(--g-green); } .card2.bad { border-color: var(--g-red); }
+  .card2.fixed { cursor: default; }
   .rev { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--g-line); }
   a { color: var(--g-yellow); }
   @media (max-width: 560px) { .qtext { font-size: 1.15rem; } .choices.two .choice { font-size: 1.25rem; min-height: 64px; } .hud h1 { font-size: 1.4rem; } }
@@ -93,7 +118,7 @@
 <script type="module">
 import { auth, db, $, esc, toast, thError, thDate, isTeacherEmail,
   onAuthStateChanged, doc, getDoc, setDoc, updateDoc, serverTimestamp, arrayUnion } from "./js/common.js?v=5";
-import { CHAPTERS, CH_SALT } from "./js/chapters.js?v=5";
+import { CHAPTERS, CH_SALT } from "./js/chapters.js?v=6";
 
 const app = $("#app");
 const chId = new URLSearchParams(location.search).get("ch");
@@ -316,6 +341,24 @@ function renderQ() {
       <div class="qlabel" style="margin-top:12px">หน่วย</div>
       <div class="units">${it.units.map((u, i) => `<button type="button" class="unit" data-u="${i}">${esc(u)}</button>`).join("")}</div>
       <p style="margin:16px 0 0"><button class="gbtn" id="send" disabled>ส่งคำตอบ</button></p>`;
+  } else if (it.type === "mcr") {
+    body = `<div class="part">ขั้นที่ 1 · เลือกคำตอบ</div>
+      <div class="choices row" data-g="a">${it.choices.map((c, i) => `<button type="button" class="choice" data-c="${i}">${esc(c)}</button>`).join("")}</div>
+      <div class="part">ขั้นที่ 2 · เลือกเหตุผล</div>
+      <div class="choices" data-g="r">${it.reasons.map((c, i) => `<button type="button" class="choice" data-c="${i}"><b class="k">${"กขคงจฉช"[i]}.</b> ${esc(c)}</button>`).join("")}</div>
+      <p style="margin:16px 0 0"><button class="gbtn" id="send" disabled>ส่งคำตอบ</button></p>`;
+  } else if (it.type === "calc") {
+    body = `<div class="part">ขั้นที่ 1 · เลือกสูตรที่ใช้</div>
+      <div class="choices fx" data-g="f">${it.formulas.map((c, i) => `<button type="button" class="choice" data-c="${i}">${esc(c)}</button>`).join("")}</div>
+      <div class="part">ขั้นที่ 2 · ใส่คำตอบเป็นตัวเลข</div>
+      <div class="numrow"><input id="ans" inputmode="decimal" autocomplete="off" placeholder="?"><span class="unitlbl">${esc(it.unit)}</span></div>
+      <p style="margin:16px 0 0"><button class="gbtn" id="send" disabled>ส่งคำตอบ</button></p>`;
+  } else if (it.type === "order") {
+    body = `<div class="part">ลากการ์ดด้านล่างไปวางในช่อง 1 → ${it.cards.length} ตามลำดับที่เกิดขึ้น (แตะการ์ดเพื่อวางช่องถัดไป แตะซ้ำเพื่อเอาออก)</div>
+      <div class="slots">${it.cards.map((_, i) => `<div class="slot" data-s="${i}"><span class="hint">วางการ์ดที่นี่</span></div>`).join("")}</div>
+      <div class="part">การ์ด</div>
+      <div class="pool" id="pool">${it.cards.map((c, i) => `<div class="card2" data-k="${i}">${esc(c)}</div>`).join("")}</div>
+      <p style="margin:16px 0 0"><button class="gbtn" id="send" disabled>ส่งคำตอบ</button></p>`;
   } else {
     const two = it.choices.length === 2;
     body = `<div class="choices ${two ? "two" : ""}">${it.choices.map((c, i) =>
@@ -324,6 +367,7 @@ function renderQ() {
   app.innerHTML = `${hud(s.name, (s.boss ? "ด่านบอส" : "ด่าน " + (curStage + 1)) + " · ข้อ " + (curIdx + 1) + " / " + s.items.length + (combo >= 2 ? " · คอมโบ ×" + combo : ""))}
     <div class="prog" style="margin-bottom:14px">${prog}</div>${boss}
     <div class="box">
+      ${it.img ? `<div class="pic"><img src="${esc(it.img)}" alt="ภาพสถานการณ์" draggable="false"></div>` : ""}
       ${it.context ? `<div class="ctx">${esc(it.context)}</div>` : ""}
       <div class="qlabel">${esc(it.label)}${it.type === "tf" ? " · ข้อความนี้ถูกหรือผิด?" : ""}</div>
       <div class="qtext">${esc(it.text)}</div>
@@ -350,6 +394,39 @@ function renderQ() {
       answered(it, s, p, `${n} ${it.units[unit]}`,
         p === 1 ? "" : p ? "ตัวเลขถูกแล้ว แต่หน่วยยังไม่ใช่" : "");
     };
+  } else if (it.type === "mcr" || it.type === "calc") {
+    const pick = {};
+    const ready = () => {
+      $("#send").disabled = it.type === "mcr" ? pick.a === undefined || pick.r === undefined
+        : pick.f === undefined || !$("#ans").value.trim() || normNum($("#ans").value) === null;
+    };
+    app.querySelectorAll(".choices[data-g]").forEach(g => g.querySelectorAll(".choice").forEach(b => b.onclick = () => {
+      if (b.disabled) return;
+      g.querySelectorAll(".choice").forEach(x => x.classList.toggle("pick", x === b));
+      pick[g.dataset.g] = Number(b.dataset.c); ready();
+    }));
+    if (it.type === "calc") $("#ans").oninput = ready;
+    $("#send").onclick = async () => {
+      $("#send").disabled = true;
+      app.querySelectorAll(".choice").forEach(x => x.disabled = true);
+      if (it.type === "mcr") {
+        const [ak, rk] = await Promise.all([hk(it.id, pick.a), hk(it.id, "r" + pick.r)]);
+        const aOk = ak === it.key, rOk = rk === it.rkey;
+        const p = aOk && rOk ? 1 : aOk ? 0.5 : 0;
+        answered(it, s, p, `${it.choices[pick.a]} · เหตุผล ${"กขคงจฉช"[pick.r]}`,
+          p === 1 ? "" : aOk ? "คำตอบถูก แต่เหตุผลยังไม่ใช่" : rOk ? "เหตุผลถูก แต่เลือกคำตอบไม่ตรงกับเหตุผล" : "");
+      } else {
+        $("#ans").disabled = true;
+        const n = normNum($("#ans").value);
+        const [fk, nk] = await Promise.all([hk(it.id, "f" + pick.f), hk(it.id, n)]);
+        const fOk = fk === it.fkey, nOk = nk === it.key;
+        const p = fOk && nOk ? 1 : fOk || nOk ? 0.5 : 0;
+        answered(it, s, p, `${it.formulas[pick.f]} · ${n} ${it.unit}`,
+          p === 1 ? "" : fOk ? "เลือกสูตรถูกแล้ว แต่คำนวณตัวเลขยังไม่ถูก" : nOk ? "ตัวเลขถูก แต่สูตรที่เลือกยังไม่ใช่" : "");
+      }
+    };
+  } else if (it.type === "order") {
+    initOrder(it, s);
   } else {
     app.querySelectorAll(".choice").forEach(b => b.onclick = async () => {
       app.querySelectorAll(".choice").forEach(x => { x.disabled = true; x.classList.toggle("pick", x === b); });
@@ -357,6 +434,92 @@ function renderQ() {
       answered(it, s, ok ? 1 : 0, it.choices[Number(b.dataset.c)], "");
     });
   }
+}
+
+/* ---------------- ลากเรียงลำดับ ---------------- */
+function initOrder(it, s) {
+  const n = it.cards.length;
+  const placed = Array(n).fill(null); // placed[ช่อง] = เลขการ์ด
+  let locked = false;
+  const cardEl = k => app.querySelector(`.card2[data-k="${k}"]`);
+  const pool = $("#pool");
+
+  function draw() {
+    app.querySelectorAll(".slot").forEach((sl, i) => {
+      const k = placed[i];
+      sl.querySelector(".hint")?.remove();
+      [...sl.querySelectorAll(".card2")].forEach(c => pool.appendChild(c));
+      if (k === null) sl.insertAdjacentHTML("beforeend", `<span class="hint">วางการ์ดที่นี่</span>`);
+      else sl.appendChild(cardEl(k));
+    });
+    // การ์ดที่ยังไม่วาง เรียงตามเดิมในกองการ์ด
+    [...Array(n).keys()].filter(k => !placed.includes(k)).forEach(k => pool.appendChild(cardEl(k)));
+    $("#send").disabled = locked || placed.includes(null);
+  }
+  function put(k, slot) { // slot = null คือคืนกองการ์ด
+    const from = placed.indexOf(k);
+    if (slot === null) { if (from >= 0) placed[from] = null; return draw(); }
+    const other = placed[slot];
+    if (from >= 0) placed[from] = other; // สลับกับการ์ดเดิมในช่อง
+    placed[slot] = k;
+    draw();
+  }
+
+  let drag = null;
+  app.querySelectorAll(".card2").forEach(c => {
+    c.addEventListener("pointerdown", e => {
+      if (locked) return;
+      e.preventDefault();
+      try { c.setPointerCapture(e.pointerId); } catch (err) {}
+      drag = { k: Number(c.dataset.k), x: e.clientX, y: e.clientY, on: false, ghost: null, el: c };
+    });
+    c.addEventListener("pointermove", e => {
+      if (!drag || drag.el !== c) return;
+      if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+      if (!drag.on) {
+        const r = c.getBoundingClientRect();
+        drag.on = true; drag.dx = e.clientX - r.left; drag.dy = e.clientY - r.top;
+        drag.ghost = c.cloneNode(true); drag.ghost.classList.add("ghost"); drag.ghost.style.width = r.width + "px";
+        document.body.appendChild(drag.ghost); c.classList.add("lift");
+      }
+      drag.ghost.style.left = e.clientX - drag.dx + "px";
+      drag.ghost.style.top = e.clientY - drag.dy + "px";
+      const t = target(e);
+      app.querySelectorAll(".slot, .pool").forEach(x => x.classList.toggle("over", x === t));
+    });
+    const end = e => {
+      if (!drag || drag.el !== c) return;
+      const d = drag; drag = null;
+      app.querySelectorAll(".over").forEach(x => x.classList.remove("over"));
+      c.classList.remove("lift");
+      if (d.ghost) d.ghost.remove();
+      if (e.type === "pointercancel") return;
+      if (d.on) {
+        const t = target(e);
+        if (t?.classList.contains("slot")) put(d.k, Number(t.dataset.s));
+        else if (t === pool) put(d.k, null);
+      } else {
+        // แตะ: การ์ดในกอง → ช่องว่างแรก, การ์ดในช่อง → คืนกอง
+        if (placed.includes(d.k)) put(d.k, null);
+        else { const free = placed.indexOf(null); if (free >= 0) put(d.k, free); }
+      }
+    };
+    c.addEventListener("pointerup", end);
+    c.addEventListener("pointercancel", end);
+  });
+  function target(e) {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    return el?.closest(".slot") || el?.closest(".pool") || null;
+  }
+
+  $("#send").onclick = async () => {
+    locked = true; $("#send").disabled = true;
+    app.querySelectorAll(".card2").forEach(c => c.classList.add("fixed"));
+    const ok = (await hk(it.id, placed.join(","))) === it.key;
+    app.querySelectorAll(".slot .card2").forEach(c => c.classList.add(ok ? "ok" : "bad"));
+    answered(it, s, ok ? 1 : 0, placed.map(k => it.cards[k]).join(" → "), ok ? "" : "ลำดับยังไม่ถูก ลองนึกว่าวัตถุอยู่สูงที่สุดหรือเร็วที่สุดตอนไหน");
+  };
+  draw();
 }
 
 async function answered(it, s, p, shown, note) {

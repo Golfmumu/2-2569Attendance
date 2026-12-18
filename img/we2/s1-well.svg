@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" width="480" height="280">
+<defs>
+ <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E0463B"/></marker>
+ <marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F7FD1"/></marker>
+</defs>
+<rect width="480" height="280" rx="18" fill="#EAF4FF"/>
+<rect y="232" width="480" height="48" fill="#CFE5C3"/>
+<rect y="232" width="480" height="4" fill="#9CC48A"/>
+  <rect x="130" y="40" width="10" height="150" fill="#8A5E33"/><rect x="250" y="40" width="10" height="150" fill="#8A5E33"/><rect x="120" y="32" width="150" height="10" rx="3" fill="#A0703F"/>
+  <circle cx="195" cy="52" r="12" fill="#6B4C2E"/>
+  <rect x="110" y="180" width="170" height="52" fill="#9AA5B1" stroke="#6E7A86" stroke-width="2"/>
+  <path d="M195 64V128" stroke="#7A5C3E" stroke-width="3"/><path d="M207 52L330 120" stroke="#7A5C3E" stroke-width="3"/>
+  <g >
+  <path d="M177 128h36l-5 32h-26z" fill="#4C9BE8" stroke="#1F5E9E" stroke-width="2"/>
+  <path d="M179 128a16 14 0 0 1 32 0" fill="none" stroke="#1F5E9E" stroke-width="2.5"/></g>
+  <g>
+  <path d="M348 232L353 204L360 174" stroke="#34495E" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M372 232L367 204L360 174" stroke="#34495E" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M360 174L364 122" stroke="#3C8D7A" stroke-width="16" stroke-linecap="round" fill="none"/>
+  <path d="M364 128L355 130L330 120" stroke="#3C8D7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M364 128L350 138L336 128" stroke="#3C8D7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="330" cy="120" r="5" fill="#F2C29B"/><circle cx="336" cy="128" r="5" fill="#F2C29B"/>
+  <circle cx="365.2" cy="105" r="15" fill="#F2C29B"/>
+  <path d="M350.2 102a15 15 0 0 1 30 0z" fill="#3B2A20"/>
+  </g>
+  <line x1="170" y1="130" x2="170" y2="80" stroke="#E0463B" stroke-width="6" stroke-linecap="round" marker-end="url(#ar)"/><text x="76" y="100" font-family="Sarabun, Thonburi, 'Noto Sans Thai', 'Leelawadee UI', sans-serif" font-size="15" font-weight="700" fill="#E0463B">แรงดึง</text>
+  <line x1="225" y1="175" x2="225" y2="108" stroke="#2F7FD1" stroke-width="6" stroke-dasharray="10 6" stroke-linecap="round" marker-end="url(#ab)"/><text x="140" y="214" font-family="Sarabun, Thonburi, 'Noto Sans Thai', 'Leelawadee UI', sans-serif" font-size="15" font-weight="700" fill="#2F7FD1">ถังเคลื่อนที่ขึ้น</text>
+<g font-family="Sarabun, Thonburi, 'Noto Sans Thai', 'Leelawadee UI', sans-serif" font-size="13" fill="#26364D">
+  <line x1="18" y1="258" x2="46" y2="258" stroke="#E0463B" stroke-width="5" marker-end="url(#ar)"/><text x="52" y="263">แรงที่ออก</text>
+  <line x1="140" y1="258" x2="168" y2="258" stroke="#2F7FD1" stroke-width="5" stroke-dasharray="6 4" marker-end="url(#ab)"/><text x="174" y="263">ทิศการเคลื่อนที่ของวัตถุ</text>
+  </g>
+</svg>
