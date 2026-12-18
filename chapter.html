@@ -45,7 +45,7 @@
   .prog .ok { background: var(--g-green); } .prog .half { background: var(--g-yellow); } .prog .no { background: #FF6B6B; } .prog .now { background: var(--g-text); }
   .ctx { background: var(--g-bg); border-radius: 14px; padding: 14px 16px; color: #C9D4E3; white-space: pre-line; line-height: 1.6; margin-bottom: 14px; }
   .qlabel { color: var(--g-muted); font-family: "Kanit", sans-serif; }
-  .qtext { font-family: "Kanit", sans-serif; font-weight: 500; font-size: 1.35rem; line-height: 1.6; margin: 6px 0 18px; }
+  .qtext { white-space: pre-line; font-family: "Kanit", sans-serif; font-weight: 500; font-size: 1.35rem; line-height: 1.6; margin: 6px 0 18px; }
   .choices { display: grid; gap: 10px; }
   .choices.two { grid-template-columns: 1fr 1fr; }
   .choice { text-align: left; background: var(--g-bg); color: var(--g-text); border: 2px solid var(--g-line); border-radius: 14px; padding: 14px 16px;
@@ -88,6 +88,10 @@
   .choices.row .choice { text-align: center; font-family: "Kanit", sans-serif; font-size: 1.25rem; }
   .choices.fx { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
   .choices.fx .choice { text-align: center; font-family: "Kanit", sans-serif; font-size: 1.2rem; }
+  .steps { display: grid; gap: 14px; }
+  .step { background: var(--g-bg); border-radius: 14px; padding: 12px 14px; }
+  .step .numrow input { height: 52px; font-size: 1.4rem; }
+  .step .mark { font: 700 1.5rem "Kanit", sans-serif; min-width: 24px; }
   .numrow .unitlbl { font: 500 1.4rem "Kanit", sans-serif; color: var(--g-muted); }
   /* ลากเรียงลำดับ */
   .slots { display: grid; gap: 8px; counter-reset: sl; }
@@ -118,7 +122,7 @@
 <script type="module">
 import { auth, db, $, esc, toast, thError, thDate, isTeacherEmail,
   onAuthStateChanged, doc, getDoc, setDoc, updateDoc, serverTimestamp, arrayUnion } from "./js/common.js?v=5";
-import { CHAPTERS, CH_SALT } from "./js/chapters.js?v=6";
+import { CHAPTERS, CH_SALT } from "./js/chapters.js?v=7";
 
 const app = $("#app");
 const chId = new URLSearchParams(location.search).get("ch");
@@ -353,6 +357,12 @@ function renderQ() {
       <div class="part">ขั้นที่ 2 · ใส่คำตอบเป็นตัวเลข</div>
       <div class="numrow"><input id="ans" inputmode="decimal" autocomplete="off" placeholder="?"><span class="unitlbl">${esc(it.unit)}</span></div>
       <p style="margin:16px 0 0"><button class="gbtn" id="send" disabled>ส่งคำตอบ</button></p>`;
+  } else if (it.type === "steps") {
+    body = `<div class="steps">${it.steps.map((st, k) => `<div class="step">
+        <div class="part" style="margin:0 0 6px">ขั้นที่ ${k + 1} · ${esc(st.label)}</div>
+        <div class="numrow"><input class="sans" data-k="${k}" inputmode="decimal" autocomplete="off" placeholder="?"><span class="unitlbl">${esc(st.unit)}</span><span class="mark"></span></div>
+      </div>`).join("")}</div>
+      <p style="margin:16px 0 0"><button class="gbtn" id="send" disabled>ส่งคำตอบ</button></p>`;
   } else if (it.type === "order") {
     body = `<div class="part">ลากการ์ดด้านล่างไปวางในช่อง 1 → ${it.cards.length} ตามลำดับที่เกิดขึ้น (แตะการ์ดเพื่อวางช่องถัดไป แตะซ้ำเพื่อเอาออก)</div>
       <div class="slots">${it.cards.map((_, i) => `<div class="slot" data-s="${i}"><span class="hint">วางการ์ดที่นี่</span></div>`).join("")}</div>
@@ -424,6 +434,26 @@ function renderQ() {
         answered(it, s, p, `${it.formulas[pick.f]} · ${n} ${it.unit}`,
           p === 1 ? "" : fOk ? "เลือกสูตรถูกแล้ว แต่คำนวณตัวเลขยังไม่ถูก" : nOk ? "ตัวเลขถูก แต่สูตรที่เลือกยังไม่ใช่" : "");
       }
+    };
+  } else if (it.type === "steps") {
+    // โจทย์ผสมคิดทีละขั้น: ถูกทุกขั้น = 1, ถูกอย่างน้อยครึ่งหนึ่ง = 0.5
+    const ins = [...app.querySelectorAll("input.sans")];
+    ins.forEach(i => i.oninput = () => { $("#send").disabled = ins.some(x => !x.value.trim() || normNum(x.value) === null); });
+    $("#send").onclick = async () => {
+      $("#send").disabled = true;
+      ins.forEach(i => i.disabled = true);
+      const vals = ins.map(i => normNum(i.value));
+      const oks = await Promise.all(vals.map(async (v, k) => (await hk(it.id, `s${k}|${v}`)) === it.steps[k].key));
+      ins.forEach((i, k) => {
+        i.style.borderColor = oks[k] ? "var(--g-green)" : "var(--g-red)";
+        i.parentElement.querySelector(".mark").textContent = oks[k] ? "✔" : "✘";
+        i.parentElement.querySelector(".mark").style.color = oks[k] ? "var(--g-green)" : "var(--g-red)";
+      });
+      const n = oks.filter(Boolean).length, all = oks.length;
+      const p = n === all ? 1 : n * 2 >= all ? 0.5 : 0;
+      const wrong = oks.map((o, k) => o ? null : k + 1).filter(Boolean);
+      answered(it, s, p, vals.map((v, k) => `${v} ${it.steps[k].unit}`).join(" · "),
+        p === 1 ? "" : `ถูก ${n} จาก ${all} ขั้น · ลองตรวจขั้นที่ ${wrong.join(", ")} อีกครั้ง`);
     };
   } else if (it.type === "order") {
     initOrder(it, s);
