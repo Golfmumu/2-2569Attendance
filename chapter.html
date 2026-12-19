@@ -10,6 +10,8 @@
   :root { --g-bg:#0F1B2D; --g-card:#172A44; --g-deep:#13233A; --g-line:#2C4466; --g-text:#F4F1E8; --g-muted:#A9B8CC;
           --g-dim:#8296B2; --g-yellow:#FFC93C; --g-green:#3DDC97; --g-red:#FF8F8F; --g-orange:#FF8A3D; --g-blue:#4FB3FF; }
   html, body { background: var(--g-bg); color: var(--g-text); }
+  /* กันปัดลงแล้วมือถือรีเฟรชหน้าข้อสอบ (pull-to-refresh) */
+  html, body { overscroll-behavior-y: none; }
   body { min-height: 100vh; font-family: "Sarabun", system-ui, sans-serif;
          -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   input { -webkit-user-select: text; user-select: text; }
@@ -172,7 +174,9 @@ else onAuthStateChanged(auth, async u => {
         }
         if (status === "doing") {
           // กลับเข้ามาหลังจากปิด/รีโหลดหน้า = นับเป็นการออกจากหน้า 1 ครั้ง
-          await addLeave("ปิดหรือรีโหลดหน้าข้อสอบ");
+          // ถ้าตอนหน้าปิดระบบบันทึกการออกไว้แล้วเมื่อไม่ถึง 1 นาทีก่อน (เช่น รีเฟรช) ไม่ต้องนับซ้ำ
+          const last = (d.violationLog || []).at(-1);
+          if (!(last && Date.now() - last.at < 60000)) await addLeave("ปิดหรือรีโหลดหน้าข้อสอบ");
           if (LOCK && leaves >= ch.maxLeaves) return finish("locked");
         }
       }
