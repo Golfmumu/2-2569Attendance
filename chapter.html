@@ -121,6 +121,17 @@
 <div id="app"><div class="box center muted2">กำลังโหลด…</div></div>
 <div id="shield"><div class="box warnbox" id="shieldBox"><p class="muted2">ซ่อนข้อสอบชั่วคราว</p></div></div>
 
+<script>
+// เปิดจากแชต LINE = เบราว์เซอร์ในแอป LINE ซึ่งส่งสัญญาณ "ออกจากหน้า" มั่วบ่อย
+// ให้ LINE เปิดลิงก์นี้ใน Safari / Chrome แทน (ทำก่อนเริ่มทำข้อสอบ จึงไม่นับเป็นการออกจากหน้า)
+(function () {
+  if (!/\bLine\//i.test(navigator.userAgent)) return;
+  const u = new URL(location.href);
+  if (u.searchParams.has("openExternalBrowser")) return;
+  u.searchParams.set("openExternalBrowser", "1");
+  location.replace(u.toString());
+})();
+</script>
 <script type="module">
 import { auth, db, $, esc, toast, thError, thDate, isTeacherEmail,
   onAuthStateChanged, doc, getDoc, setDoc, updateDoc, serverTimestamp, arrayUnion } from "./js/common.js?v=5";
@@ -695,10 +706,23 @@ async function violate(type) {
   };
 }
 
+// มือถือ (โดยเฉพาะเบราว์เซอร์ในแอป LINE) ส่ง blur / ซ่อนหน้าแวบเดียวบ่อยมาก ทั้งที่นักเรียนไม่ได้ออก
+// จึงนับเฉพาะการซ่อนหน้าที่นานเกิน 1.5 วินาที และไม่นับ blur บนมือถือ (การสลับแอปจริงจับได้จาก visibilitychange)
+const TOUCH = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+const LEAVE_GRACE = 1500;
+let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && guardOn) { document.body.classList.add("covered"); violate("ออกจากหน้า / สลับแอป / เปิดแท็บอื่น"); }
+  if (!guardOn) return;
+  if (document.hidden) { hiddenAt = Date.now(); document.body.classList.add("covered"); return; }
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
+  if (away >= LEAVE_GRACE) violate("ออกจากหน้า / สลับแอป / เปิดแท็บอื่น");
+  else if (!warnOpen) document.body.classList.remove("covered");
 });
-window.addEventListener("blur", () => violate("คลิกออกไปนอกหน้าข้อสอบ"));
+window.addEventListener("blur", () => {
+  if (TOUCH || !guardOn) return;
+  setTimeout(() => { if (!document.hasFocus() && !document.hidden) violate("คลิกออกไปนอกหน้าข้อสอบ"); }, LEAVE_GRACE);
+});
 const onFsChange = () => {
   if (wantFs && !(document.fullscreenElement || document.webkitFullscreenElement)) violate("ออกจากโหมดเต็มจอ");
 };
