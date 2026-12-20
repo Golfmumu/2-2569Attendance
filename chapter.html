@@ -18,9 +18,6 @@
   .k { font-family: "Kanit", "Sarabun", sans-serif; }
   #app { max-width: 1000px; margin: 0 auto; padding: 20px 16px 120px; position: relative; z-index: 1; }
   #wm { position: fixed; inset: 0; z-index: 5; pointer-events: none; background-repeat: repeat; }
-  body.covered #app { visibility: hidden; }
-  #shield { display: none; position: fixed; inset: 0; z-index: 20; background: var(--g-bg); align-items: center; justify-content: center; padding: 24px; }
-  body.covered #shield { display: flex; }
   .box { background: var(--g-card); border-radius: 20px; padding: 24px; margin-bottom: 16px; }
   .hud { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
   .hud h1 { margin: 0; font-size: 1.7rem; line-height: 1.2; }
@@ -119,19 +116,7 @@
 <body>
 <div id="wm" aria-hidden="true"></div>
 <div id="app"><div class="box center muted2">กำลังโหลด…</div></div>
-<div id="shield"><div class="box warnbox" id="shieldBox"><p class="muted2">ซ่อนข้อสอบชั่วคราว</p></div></div>
 
-<script>
-// เปิดจากแชต LINE = เบราว์เซอร์ในแอป LINE ซึ่งส่งสัญญาณ "ออกจากหน้า" มั่วบ่อย
-// ให้ LINE เปิดลิงก์นี้ใน Safari / Chrome แทน (ทำก่อนเริ่มทำข้อสอบ จึงไม่นับเป็นการออกจากหน้า)
-(function () {
-  if (!/\bLine\//i.test(navigator.userAgent)) return;
-  const u = new URL(location.href);
-  if (u.searchParams.has("openExternalBrowser")) return;
-  u.searchParams.set("openExternalBrowser", "1");
-  location.replace(u.toString());
-})();
-</script>
 <script type="module">
 import { auth, db, $, esc, toast, thError, thDate, isTeacherEmail,
   onAuthStateChanged, doc, getDoc, setDoc, updateDoc, serverTimestamp, arrayUnion } from "./js/common.js?v=5";
@@ -147,12 +132,9 @@ let answers = {}, xp = 0, leaves = 0, status = null;
 // ข้อมูลหลายรอบ: rounds = จำนวนรอบที่ส่งแล้ว, bestScore = คะแนนจริง (รอบที่ดีที่สุด)
 let meta = { rounds: 0, bestScore: null, bestXp: 0, firstScore: null }, legacy = null, finishing = false;
 const REPLAY = !!ch?.replay;
-// maxLeaves: 0 = ไม่ล็อก ออกจากหน้าได้ แต่ยังบันทึกให้ครูเห็น
-const LOCK = (ch?.maxLeaves || 0) > 0;
 const AGAIN = new URLSearchParams(location.search).get("again") === "1";
 if (AGAIN) history.replaceState(null, "", `chapter.html?ch=${encodeURIComponent(chId)}`);
 let curStage = 0, curIdx = 0, combo = 0;
-let guardOn = false, warnOpen = false, lastLeave = 0, wantFs = false;
 
 /* ---------------- เริ่มต้น ---------------- */
 if (!ch) app.innerHTML = `<div class="box center">ไม่พบชุดคำถามนี้ <p><a href="student.html">กลับหน้านักเรียน</a></p></div>`;
@@ -182,13 +164,6 @@ else onAuthStateChanged(auth, async u => {
           const at = d.submittedAt?.toMillis ? d.submittedAt.toMillis() : Date.now();
           legacy = { round: 1, score: d.score || 0, max: d.max || ITEMS.length, xp: d.xp || 0, violations: d.violations || 0, status, at };
           meta = { rounds: 1, bestScore: legacy.score, bestXp: legacy.xp, firstScore: legacy.score };
-        }
-        if (status === "doing") {
-          // กลับเข้ามาหลังจากปิด/รีโหลดหน้า = นับเป็นการออกจากหน้า 1 ครั้ง
-          // ถ้าตอนหน้าปิดระบบบันทึกการออกไว้แล้วเมื่อไม่ถึง 1 นาทีก่อน (เช่น รีเฟรช) ไม่ต้องนับซ้ำ
-          const last = (d.violationLog || []).at(-1);
-          if (!(last && Date.now() - last.at < 60000)) await addLeave("ปิดหรือรีโหลดหน้าข้อสอบ");
-          if (LOCK && leaves >= ch.maxLeaves) return finish("locked");
         }
       }
     }
@@ -256,23 +231,19 @@ function hud(title, sub) {
   const t = totals();
   return `<div class="hud"><div><h1 class="k">${esc(title)}</h1><div class="sub">${esc(sub)}</div></div>
     <div class="chips"><div class="chip"><small>XP</small><b>${xp}</b></div>
-    <div class="chip"><small>คะแนน</small><b>${t.score}/${t.max}</b></div>
-    <div class="chip"><small>ออกจากหน้า</small><b style="color:${leaves ? "var(--g-red)" : "inherit"}">${leaves}${LOCK ? `/${ch.maxLeaves}` : ""}</b></div></div></div>`;
+    <div class="chip"><small>คะแนน</small><b>${t.score}/${t.max}</b></div></div></div>`;
 }
 
 function renderIntro() {
   const resume = status === "doing";
   app.innerHTML = `${hud("ภารกิจพิชิต" + ch.title, ch.subtitle + (REPLAY ? ` · รอบที่ ${meta.rounds + 1}` : ""))}
     <div class="box">
-      ${preview ? `<div class="fb half" style="margin:0 0 14px"><span class="msg">👩‍🏫 โหมดทดลองของครู — ไม่บันทึกคะแนน แต่ระบบกันทุจริตทำงานเหมือนนักเรียน</span></div>` : ""}
-      ${resume ? (LOCK ? `<div class="fb no" style="margin:0 0 14px"><span class="msg">คุณออกจากหน้าข้อสอบไปแล้ว <b>${leaves}</b> ครั้ง จาก ${ch.maxLeaves} ครั้ง ถ้าออกอีกจนครบ ระบบจะส่งคำตอบทันที</span></div>` : `<div class="fb half" style="margin:0 0 14px"><span class="msg">คุณออกจากหน้าข้อสอบไปแล้ว <b>${leaves}</b> ครั้ง ทำต่อจากเดิมได้เลย</span></div>`) : ""}
+      ${preview ? `<div class="fb half" style="margin:0 0 14px"><span class="msg">👩‍🏫 โหมดทดลองของครู — ไม่บันทึกคะแนน</span></div>` : ""}
       <h2 class="k" style="margin:0 0 6px">กติกาก่อนเริ่ม</h2>
       <ol class="rules">
         <li>มี ${ch.stages.length} ด่าน รวม ${ITEMS.length} ข้อ ต้องผ่านทีละด่านตามลำดับ</li>
         <li>แต่ละข้อตอบได้ <b>ครั้งเดียว</b> ตอบติดกัน 3 ข้อขึ้นไปได้โบนัสคอมโบ</li>
-        <li>เมื่อกดเริ่ม หน้าจอจะขยายเต็มจอ <b>ห้ามออกจากหน้านี้</b> ห้ามสลับแอป ห้ามเปิดแท็บอื่น ห้ามแคปหน้าจอ</li>
-        ${LOCK ? `<li>ออกจากหน้าครั้งแรก = เตือน · ครั้งที่ ${ch.maxLeaves} = <b>ระบบส่งคำตอบทันที</b> ทุกครั้งที่ออกจะถูกบันทึกให้ครูเห็น</li>` : `<li>ถ้าออกจากหน้า ระบบจะเตือนและ<b>บันทึกให้ครูเห็น</b> แต่ไม่ส่งคำตอบอัตโนมัติ กลับมาทำต่อได้</li>`}
-        <li>ปิดหรือรีโหลดหน้าระหว่างทำ ก็นับเป็นการออกจากหน้า</li>
+        <li>ออกจากหน้าหรือปิดไปก่อนได้ <b>คำตอบที่ตอบแล้วบันทึกไว้</b> กลับมากดทำต่อจากเดิมได้เลย</li>
         <li>${REPLAY ? `เล่นซ้ำได้ไม่จำกัดรอบ <b>คะแนนจริงนับจากรอบที่ดีที่สุด</b>${meta.rounds ? ` (ตอนนี้ดีที่สุด ${meta.bestScore}/${ITEMS.length} จาก ${meta.rounds} รอบ)` : ""}` : "ทำได้ 1 ครั้ง ถ้ามีปัญหาให้แจ้งครูเพื่อรีเซ็ต"}</li>
       </ol>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
@@ -308,8 +279,6 @@ async function start() {
     } catch (err) { $("#go").disabled = false; return toast(thError(err), "bad"); }
   }
   status = "doing";
-  await enterFs();
-  setTimeout(() => { guardOn = true; }, 800);
   renderMap();
 }
 
@@ -604,8 +573,6 @@ function renderStageDone() {
 async function finish(how) {
   if (finishing) return;
   finishing = true;
-  guardOn = false; warnOpen = false; wantFs = false;
-  document.body.classList.remove("covered");
   status = how;
   const t = totals();
   const round = meta.rounds + 1;
@@ -625,7 +592,6 @@ async function finish(how) {
       });
     } catch (err) { toast("ส่งคำตอบไม่สำเร็จ: " + thError(err), "bad"); }
   }
-  exitFs();
   renderResult();
 }
 
@@ -644,7 +610,6 @@ function renderResult() {
       <div class="stat2">
         <div><b>${xp}</b>XP รวม</div>
         ${ch.stages.map((s, si) => `<div><b class="stars">${starTxt(starsOf(si))}</b>${esc(s.name)}</div>`).join("")}
-        <div><b style="color:${leaves ? "var(--g-red)" : "var(--g-green)"}">${leaves}</b>ออกจากหน้า (ครั้ง)</div>
       </div>
       <div class="k muted2" style="margin:8px 0">เหรียญ</div><div class="badges">${badges}</div>
     </div>
@@ -659,92 +624,11 @@ function renderResult() {
 /* ---------------- เล่นอีกรอบ ---------------- */
 function newRound() {
   answers = {}; xp = 0; leaves = 0; combo = 0; curStage = 0; curIdx = 0;
-  finishing = false; lastLeave = 0;
+  finishing = false;
   status = "again";
   renderIntro();
 }
 
-/* ---------------- กันทุจริต ---------------- */
-async function enterFs() {
-  const el = document.documentElement;
-  const fn = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (!fn) return; // iPhone ไม่รองรับเต็มจอ ใช้การตรวจสลับแอปแทน
-  try { await fn.call(el, { navigationUI: "hide" }); wantFs = true; } catch (e) { wantFs = false; }
-}
-function exitFs() {
-  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-  if (!fsEl) return;
-  try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {}
-}
-
-async function addLeave(type) {
-  leaves++;
-  if (preview || !ref) return;
-  try { await updateDoc(ref, { violations: leaves, violationLog: arrayUnion({ type, at: Date.now() }), updatedAt: serverTimestamp() }); }
-  catch (e) {}
-}
-
-async function violate(type) {
-  if (!guardOn || warnOpen) return;
-  const now = Date.now();
-  if (now - lastLeave < 2000) return;
-  lastLeave = now;
-  warnOpen = true;
-  document.body.classList.add("covered");
-  $("#shieldBox").innerHTML = `<p class="muted2">กำลังบันทึก…</p>`;
-  await addLeave(type);
-  if (LOCK && leaves >= ch.maxLeaves) return finish("locked");
-  $("#shieldBox").innerHTML = `<h2>ตรวจพบการออกจากหน้าข้อสอบ</h2>
-    <p style="font-size:1.1rem;line-height:1.6">${esc(type)}<br>ครั้งที่ <b>${leaves}</b>${LOCK ? ` จาก ${ch.maxLeaves}` : ""} — ระบบบันทึกให้ครูแล้ว</p>
-    ${LOCK ? `<p class="muted2">ถ้าออกอีก ${ch.maxLeaves - leaves} ครั้ง ระบบจะส่งคำตอบทันที</p>` : `<p class="muted2">กลับไปทำต่อได้เลย</p>`}
-    <button class="gbtn" id="back">กลับไปทำต่อ</button>`;
-  $("#back").onclick = async () => {
-    await enterFs();
-    document.body.classList.remove("covered");
-    lastLeave = Date.now();
-    setTimeout(() => { warnOpen = false; }, 800);
-  };
-}
-
-// มือถือ (โดยเฉพาะเบราว์เซอร์ในแอป LINE) ส่ง blur / ซ่อนหน้าแวบเดียวบ่อยมาก ทั้งที่นักเรียนไม่ได้ออก
-// จึงนับเฉพาะการซ่อนหน้าที่นานเกิน 1.5 วินาที และไม่นับ blur บนมือถือ (การสลับแอปจริงจับได้จาก visibilitychange)
-const TOUCH = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
-const LEAVE_GRACE = 1500;
-let hiddenAt = 0;
-document.addEventListener("visibilitychange", () => {
-  if (!guardOn) return;
-  if (document.hidden) { hiddenAt = Date.now(); document.body.classList.add("covered"); return; }
-  const away = hiddenAt ? Date.now() - hiddenAt : 0;
-  hiddenAt = 0;
-  if (away >= LEAVE_GRACE) violate("ออกจากหน้า / สลับแอป / เปิดแท็บอื่น");
-  else if (!warnOpen) document.body.classList.remove("covered");
-});
-window.addEventListener("blur", () => {
-  if (TOUCH || !guardOn) return;
-  setTimeout(() => { if (!document.hasFocus() && !document.hidden) violate("คลิกออกไปนอกหน้าข้อสอบ"); }, LEAVE_GRACE);
-});
-const onFsChange = () => {
-  if (wantFs && !(document.fullscreenElement || document.webkitFullscreenElement)) violate("ออกจากโหมดเต็มจอ");
-};
-document.addEventListener("fullscreenchange", onFsChange);
-document.addEventListener("webkitfullscreenchange", onFsChange);
-
-document.addEventListener("keydown", e => {
-  if (!guardOn) return;
-  const k = (e.key || "").toLowerCase();
-  if (e.metaKey && e.shiftKey) { document.body.classList.add("covered"); violate("กดคีย์ลัดแคปหน้าจอ"); return; }
-  if (k === "f12" || (e.ctrlKey && e.shiftKey && ["i", "j", "c"].includes(k)) || (e.metaKey && e.altKey)) {
-    e.preventDefault(); violate("พยายามเปิดเครื่องมือนักพัฒนา"); return;
-  }
-  if ((e.ctrlKey || e.metaKey) && ["p", "s", "c", "u", "a"].includes(k)) e.preventDefault();
-}, true);
-document.addEventListener("keyup", e => {
-  if (guardOn && e.key === "PrintScreen") { document.body.classList.add("covered"); violate("กดปุ่มแคปหน้าจอ (Print Screen)"); }
-}, true);
-["contextmenu", "copy", "cut", "dragstart", "selectstart"].forEach(ev => document.addEventListener(ev, e => {
-  if (guardOn && !(ev === "selectstart" && e.target.tagName === "INPUT")) e.preventDefault();
-}));
-window.addEventListener("beforeunload", e => { if (guardOn) { e.preventDefault(); e.returnValue = ""; } });
 </script>
 </body>
 </html>
