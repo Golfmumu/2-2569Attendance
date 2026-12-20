@@ -211,7 +211,7 @@ async function loadChapters() {
     const r = roundInfo(a);
     const bestTxt = r.rounds ? ` · คะแนนดีที่สุด ${r.best}/${a.max ?? n} · เล่นแล้ว ${r.rounds} รอบ` : "";
     if (!a) { state = `<span class="pill leave">ยังไม่ได้ทำ</span>`; btn = "เริ่มทำ"; }
-    else if (a.status === "doing") { state = `<span class="pill late">ทำค้างไว้ · ออกจากหน้าแล้ว ${a.violations || 0}${c.maxLeaves ? `/${c.maxLeaves}` : ""} ครั้ง${bestTxt}</span>`; btn = "ทำต่อ"; }
+    else if (a.status === "doing") { state = `<span class="pill late">ทำค้างไว้${bestTxt}</span>`; btn = "ทำต่อ"; }
     else {
       state = `<span class="pill ${a.status === "locked" ? "absent" : "present"}">${a.status === "locked" ? "ส่งอัตโนมัติ" : "ส่งแล้ว"}${c.replay ? bestTxt : ` · ${a.score ?? 0}/${a.max ?? n} คะแนน · ${a.xp || 0} XP`}</span>`;
       btn = c.replay ? "ดูผลรอบล่าสุด" : "ดูผล";
@@ -224,7 +224,7 @@ async function loadChapters() {
       <a class="btn" href="chapter.html?ch=${encodeURIComponent(c.id)}">${btn}</a>${again}</div>`;
   }));
   $("#tab-chq").innerHTML = `<div class="card"><h2>📘 คำถามท้ายบท</h2>
-    <p class="muted">เมื่อกดเข้าทำแล้ว ห้ามออกจากหน้า ห้ามสลับแอป และห้ามแคปหน้าจอ ระบบจะบันทึกให้ครูเห็นทุกครั้ง</p>${cards.join("")}</div>`;
+    <p class="muted">ทำค้างไว้แล้วกลับมาทำต่อได้ คำตอบที่ตอบแล้วบันทึกไว้ให้</p>${cards.join("")}</div>`;
   $$("#tab-scores .chqScore").forEach(el => el.remove());
   $("#tab-scores").insertAdjacentHTML("beforeend", scoreCards.join(""));
 }
@@ -257,7 +257,6 @@ function chapterScoreCard(c, a) {
       <div class="stat leave"><b>${roundInfo(a).last}</b>รอบล่าสุด</div>
       <div class="stat leave"><b>${roundInfo(a).rounds}</b>เล่นแล้ว (รอบ)</div>` : `<div class="stat present"><b>${a.score ?? 0}</b>คะแนน / ${max}</div>`}
       <div class="stat leave"><b>${a.xp || 0}</b>XP</div>
-      <div class="stat ${a.violations ? "absent" : "present"}"><b>${a.violations || 0}</b>ออกจากหน้า (ครั้ง)</div>
     </div>
     <div class="table-wrap"><table><tr><th>ด่าน${c.replay ? " (รอบปัจจุบัน)" : ""}</th><th class="num">ได้</th><th class="num">เต็ม</th></tr>${rows}</table></div></div>`;
 }
